@@ -1,3 +1,43 @@
-Hey
-my name is prakash
-do you know
+use role sysadmin;
+use warehouse compute_wh;
+use schema sales_dev.raw;
+
+-- target table
+create or replace table emp_raw
+(
+  emp_id     number,
+  emp_name   varchar,
+  dept       varchar,
+  city       varchar,
+  salary     number(10,2),
+  hire_date  date,
+  file_name  varchar,
+  load_ts    timestamp_ltz default current_timestamp()
+);
+
+create or replace pipe pipe_obj auto_ingest = true as
+COPY INTO emp_raw
+(EMP_ID,emp_name,dept,city,salary,hire_date,file_name,load_ts) from
+(select $1 as emp_id,$2 as emp_name,$3 as dept,$4 as city,$5 as salary,$6 as dire_date, metadata$filename,current_timestamp()
+from @STG_CSV)
+file_format = (format_name = ff_csv)
+on_error = continue;
+
+show pipes;
+
+
+drop pipe pipe_obj;
+
+
+select * from emp_raw;
+
+
+
+select system$pipe_status('pipe_obj');
+
+list @STG_CSV;
+
+
+show stages;
+
+list @STG_CSV;
