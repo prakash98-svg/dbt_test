@@ -1,0 +1,437 @@
+show storage integrations;
+--------------create storage integration---------
+CREATE OR REPLACE STORAGE INTEGRATION AWS_INT
+type = externaL_stage
+STORAGE_PROVIDER=S3
+ENABLED =TRUE
+STORAGE_AWS_ROLE_ARN = 'arn:aws:iam::826674371286:role/snowflakerole'
+STORAGE_ALLOWED_LOCATIONS = ('s3://snowflake2026120303/orders/');
+
+DESCRIBE STORAGE INTEGRATION AWS_INT;
+
+---------------CREATE STAGE--------
+
+CREATE STAGE STG_CSV
+URL ='s3://snowflake2026120303/orders/'
+STORAGE_INTEGRATION= AWS_INT
+
+LIST @STG_CSV;
+
+------------------CREATE EXTERNAL TABLES--------------
+CREATE OR REPLACE EXTERNAL TABLE EX_PRAKASH
+(
+emp_id NUMBER AS (VALUE:C1::NUMBER),
+emp_name TEXT AS (VALUE:C2::VARCHAR),
+ FILE_PATH VARCHAR(500) AS (METADATA$FILENAME),
+  varchar as (METADATA$FILE_ROW_NUMBER
+
+) WITH LOCATION = @STG_CSV
+FILE_FORMAT = FF_CSV
+AUTO_REFRESH = FALSE;
+
+SELECT
+    EMP_ID,
+    EMP_NAME,
+    METADATA$FILENAME,
+    METADATA$FILE_ROW_NUMBER
+FROM EX_PRAKASH;
+
+
+
+
+
+
+SELECT * FROM EX_PRAKASH;
+
+alter EXTERNAL table EX_PRAKASH REFRESH;
+
+DROP EXTERNAL TABLE IF EXISTS EX_PRAKASH;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# Snowflake External Tables – Interview Cheatsheet
+
+**Purpose:** Quick revision for Snowflake Developer / SQL Developer interviews
+
+## 1. Core Concepts
+
+| Topic | Quick answer |
+|---|---|
+| External Table | Queries data stored in external cloud storage |
+| Internal Table | Stores data inside Snowflake |
+| External Stage | Connection to external cloud storage |
+| Storage Integration | Secure authentication between Snowflake and cloud storage |
+| File Format | Defines how Snowflake reads files |
+| VALUE | Contains external file record data as VARIANT |
+| METADATA$FILENAME | Returns source file path |
+| METADATA$FILE_ROW_NUMBER | Returns source file row number |
+| Metadata Refresh | Synchronizes external file metadata |
+| AUTO_REFRESH | Automatically registers file changes through notifications |
+| AWS SNS | Participates in S3 event notification architecture |
+| Partitioning | Organizes external data into logical groups |
+| Partition Pruning | Skips unnecessary partitions during queries |
+| Directory Table | Provides file-level metadata and file listing |
+
+## 2. External Table vs Other Snowflake Objects
+
+| Feature | External Table | Internal Table | Snowpipe |
+|---|---|---|---|
+| Purpose | Query external files | Store data | Ingest data |
+| Data location | S3 / Azure / GCS | Snowflake | Snowflake target table |
+| Data loading | Not required | Required | Automatic ingestion |
+| DML | Read-only | Supported | Target table supports DML |
+| Metadata | External file metadata | Snowflake managed | Load metadata |
+| Use case | Data lake querying | Analytics | Continuous ingestion |
+
+**Remember:**
+- External Table = Query external data.
+- COPY INTO = Load external files into Snowflake.
+- Snowpipe = Automatically ingest new files.
+- Directory Table = Discover external files.
+
+## 3. AWS S3 to Snowflake Architecture
+
+**Remember this flow:**
+
+1. AWS S3 – Stores source files.
+2. IAM Role – Provides permissions.
+3. Storage Integration – Establishes secure authentication.
+4. External Stage – Points to S3.
+5. File Format – Defines file structure.
+6. External Table – Exposes data through SQL.
+7. SNS / S3 Events – Supports automatic metadata refresh.
+
+## 4. Important SQL Commands
+
+### A. Create Storage Integration
+
+```sql
+CREATE OR REPLACE STORAGE INTEGRATION S3_INT
+TYPE = EXTERNAL_STAGE
+STORAGE_PROVIDER = S3
+ENABLED = TRUE
+STORAGE_AWS_ROLE_ARN =
+'arn:aws:iam::123456789012:role/snowflake_s3_role'
+STORAGE_ALLOWED_LOCATIONS =
+('s3://mybucket/employee/');
+```
+
+### B. Check Integration
+
+```sql
+DESC INTEGRATION S3_INT;
+```
+
+### C. Create External Stage
+
+```sql
+CREATE OR REPLACE STAGE S3_STAGE
+URL = 's3://mybucket/employee/'
+STORAGE_INTEGRATION = S3_INT;
+```
+
+### D. Create CSV File Format
+
+```sql
+CREATE OR REPLACE FILE FORMAT FF_CSV
+TYPE = CSV
+SKIP_HEADER = 1
+FIELD_DELIMITER = ','
+FIELD_OPTIONALLY_ENCLOSED_BY = '"';
+```
+
+### E. Create External Table
+
+```sql
+CREATE OR REPLACE EXTERNAL TABLE EX_EMPLOYEES
+(
+    EMP_ID NUMBER AS (VALUE:c1::NUMBER),
+    EMP_NAME VARCHAR AS (VALUE:c2::VARCHAR),
+    DEPT VARCHAR AS (VALUE:c3::VARCHAR),
+    SALARY NUMBER AS (VALUE:c4::NUMBER)
+)
+LOCATION = @S3_STAGE
+FILE_FORMAT = (FORMAT_NAME = FF_CSV);
+```
+
+### F. Refresh Metadata
+
+```sql
+ALTER EXTERNAL TABLE EX_EMPLOYEES REFRESH;
+```
+
+### G. Enable Automatic Refresh
+
+```sql
+ALTER EXTERNAL TABLE EX_EMPLOYEES
+SET AUTO_REFRESH = TRUE;
+```
+
+For AWS, automatic refresh also requires the appropriate notification integration and event configuration.
+
+### H. Query External Table
+
+```sql
+SELECT * FROM EX_EMPLOYEES;
+```
+
+### I. Check Source File Name
+
+```sql
+SELECT
+    METADATA$FILENAME,
+    METADATA$FILE_ROW_NUMBER,
+    VALUE
+FROM EX_EMPLOYEES;
+```
+
+### J. Count Records by File
+
+```sql
+SELECT
+    METADATA$FILENAME,
+    COUNT(*) AS TOTAL_RECORDS
+FROM EX_EMPLOYEES
+GROUP BY METADATA$FILENAME;
+```
+
+### K. Check External Tables
+
+```sql
+SHOW EXTERNAL TABLES;
+```
+
+### L. Describe External Table
+
+```sql
+DESC EXTERNAL TABLE EX_EMPLOYEES;
+```
+
+### M. List Stage Files
+
+```sql
+LIST @S3_STAGE;
+```
+
+### N. Drop External Table
+
+```sql
+DROP EXTERNAL TABLE IF EXISTS EX_EMPLOYEES;
+```
+
+**Important:** Dropping the External Table does not delete the original S3 files.
+
+## 5. Important Metadata Columns
+
+| Metadata column | Purpose |
+|---|---|
+| METADATA$FILENAME | Source file path |
+| METADATA$FILE_ROW_NUMBER | Record position in file |
+| METADATA$FILE_CONTENT_KEY | File content identifier |
+| METADATA$FILE_LAST_MODIFIED | File modification timestamp |
+| METADATA$START_SCAN_TIME | Scan start timestamp |
+
+Example:
+
+```sql
+SELECT
+    METADATA$FILENAME,
+    METADATA$FILE_ROW_NUMBER,
+    METADATA$FILE_LAST_MODIFIED
+FROM EX_EMPLOYEES;
+```
+
+## 6. AWS SNS and Automatic Refresh
+
+**How does automatic refresh work?**
+
+1. A new file arrives in S3.
+2. S3 generates an object event.
+3. S3 publishes the notification to SNS.
+4. Snowflake's notification queue receives the event.
+5. Snowflake updates external table metadata.
+6. New data becomes available for querying.
+
+**Important distinction:**
+
+AUTO_REFRESH = TRUE alone does not configure the complete notification mechanism.
+
+You must configure AWS SNS, S3 event notifications, Snowflake notification integration, and the required permissions.
+
+## 7. Partitioning and Performance
+
+**Partitioning:** Divides files into logical groups using columns such as YEAR, MONTH, COUNTRY.
+
+Example S3 structure:
+
+```text
+sales/year=2025/month=01/
+sales/year=2025/month=02/
+sales/year=2026/month=01/
+```
+
+**Partition pruning:** Snowflake eliminates unnecessary partitions based on query filters.
+
+Example:
+
+```sql
+SELECT *
+FROM EX_SALES
+WHERE YEAR = 2026
+AND MONTH = 1;
+```
+
+**Performance optimization checklist:**
+
+- [ ] Prefer Parquet for analytical workloads where appropriate.
+- [ ] Avoid excessive small files.
+- [ ] Use logical folder structures.
+- [ ] Define useful partition columns.
+- [ ] Filter on partition columns.
+- [ ] Avoid SELECT * when unnecessary.
+- [ ] Monitor metadata refresh.
+- [ ] Consider loading frequently queried data into internal tables.
+
+## 8. Important Limitations
+
+- External Tables are read-only.
+- No direct INSERT, UPDATE or DELETE.
+- No Time Travel.
+- No cloning.
+- No clustering keys.
+- XML is not a supported external table file format.
+- Query performance depends on file format, size, organization and cloud access.
+- External Table metadata must be refreshed to register file changes.
+
+## 9. Scenario-Based Interview Answers
+
+| Interview question | Answer |
+|---|---|
+| New S3 file not visible? | Run ALTER EXTERNAL TABLE REFRESH or check automatic refresh |
+| External Table returns zero rows? | Check stage path, file format, permissions and metadata |
+| AWS access denied? | Check IAM role and S3 permissions |
+| Integration error? | Check integration name, privileges and configuration |
+| SNS not working? | Check S3 events, SNS subscription and notification integration |
+| Millions of files? | Use incremental/prefix refresh and optimize folder layout |
+| Duplicate records? | Use ROW_NUMBER() and business keys |
+| Need faster queries? | Use Parquet, partition pruning and suitable file sizing |
+| Need permanent data storage? | Load into an internal table |
+| Need continuous ingestion? | Consider Snowpipe |
+| Need query without loading? | Use External Table |
+
+## 10. Important Monitoring Commands
+
+### Check automatic refresh status
+
+```sql
+SELECT SYSTEM$EXTERNAL_TABLE_PIPE_STATUS(
+    'SALES_DEV.RAW.EX_EMPLOYEES'
+);
+```
+
+### Check automatic refresh registration history
+
+```sql
+SELECT *
+FROM TABLE(
+    INFORMATION_SCHEMA.AUTO_REFRESH_REGISTRATION_HISTORY(
+        DATE_RANGE_START =>
+            DATEADD('DAY', -1, CURRENT_TIMESTAMP()),
+        DATE_RANGE_END => CURRENT_TIMESTAMP(),
+        TABLE_NAME => 'EX_EMPLOYEES'
+    )
+);
+```
+
+### Check integration
+
+```sql
+SHOW INTEGRATIONS;
+```
+
+### Check stage
+
+```sql
+DESC STAGE S3_STAGE;
+```
+
+## 11. Final Interview Revision Checklist
+
+Before attending an interview, make sure you can explain these topics without referring to notes.
+
+### Concepts
+- [ ] What is an External Table?
+- [ ] External Table vs Internal Table
+- [ ] External Table vs Snowpipe
+- [ ] External Stage vs External Table
+- [ ] Storage Integration
+- [ ] File Format
+- [ ] VALUE column
+- [ ] Metadata columns
+
+### AWS Integration
+- [ ] S3 bucket configuration
+- [ ] IAM Role
+- [ ] Trust Policy
+- [ ] External ID
+- [ ] Storage Integration
+- [ ] External Stage
+- [ ] SNS notifications
+- [ ] Automatic refresh
+
+### SQL Practical
+- [ ] Create Storage Integration
+- [ ] Create External Stage
+- [ ] Create File Format
+- [ ] Create External Table
+- [ ] Manual Refresh
+- [ ] Query external files
+- [ ] Check file names
+- [ ] Count records by file
+- [ ] Drop External Table
+
+### Advanced
+- [ ] Partitioning
+- [ ] Partition Pruning
+- [ ] Performance Optimization
+- [ ] Error Handling
+- [ ] Data Deduplication
+- [ ] Incremental Loading
+- [ ] External Tables with dbt
+- [ ] External Tables with Snowflake Tasks
+
+---
+
+**Final interview tip:** Be prepared to explain one end-to-end project:
+
+AWS S3 → IAM Role → Storage Integration → External Stage → External Table → Metadata Refresh → SQL Transformation → Internal Snowflake Table.
+
+If you can explain this architecture and write the SQL independently, you will have a strong foundation for Snowflake External Tables interview questions.
